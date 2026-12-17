@@ -21,7 +21,7 @@ class Settings:
     # File upload settings
     UPLOAD_DIR: Path = Path(os.getenv("UPLOAD_DIR", str(BASE_DIR / "uploads")))
     MAX_UPLOAD_SIZE_BYTES: int = int(os.getenv("MAX_UPLOAD_SIZE_MB", "10")) * 1024 * 1024
-    ALLOWED_EXTENSIONS: set[str] = {".pdf", ".docx"}
+    ALLOWED_EXTENSIONS: set[str] = {".pdf", ".docx", ".png", ".jpg", ".jpeg", ".webp"}
 
     # CORS
     CORS_ORIGINS: list[str] = [

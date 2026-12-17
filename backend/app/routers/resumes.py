@@ -32,7 +32,7 @@ async def upload_resume(
     filename = file.filename or "resume"
     ext = Path(filename).suffix.lower()
     if ext not in settings.ALLOWED_EXTENSIONS:
-        raise HTTPException(status_code=400, detail="Only PDF and DOCX files are supported")
+        raise HTTPException(status_code=400, detail="Only PDF, DOCX, and Image (PNG, JPG, WEBP) files are supported")
 
     content = await file.read()
     if len(content) == 0:
@@ -45,6 +45,12 @@ async def upload_resume(
         raise HTTPException(status_code=400, detail="Invalid PDF file signature")
     if ext == ".docx" and not content.startswith(b"PK"):
         raise HTTPException(status_code=400, detail="Invalid DOCX file signature")
+    if ext == ".png" and not content.startswith(b"\x89PNG"):
+        raise HTTPException(status_code=400, detail="Invalid PNG image signature")
+    if ext in {".jpg", ".jpeg"} and not content.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(status_code=400, detail="Invalid JPEG image signature")
+    if ext == ".webp" and not (content.startswith(b"RIFF") and b"WEBP" in content[:16]):
+        raise HTTPException(status_code=400, detail="Invalid WEBP image signature")
 
     user_dir = settings.UPLOAD_DIR / str(current_user.id)
     user_dir.mkdir(parents=True, exist_ok=True)

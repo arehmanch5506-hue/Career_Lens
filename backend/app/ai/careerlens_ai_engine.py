@@ -33,10 +33,13 @@ def extract_resume_data(file_path: str, file_type: str) -> dict[str, Any]:
     if not path.exists():
         raise FileNotFoundError(f"Resume file not found: {file_path}")
 
-    if file_type.lower() == "pdf":
+    ft = file_type.lower()
+    if ft == "pdf":
         extraction = _extract_pdf(path)
-    elif file_type.lower() == "docx":
+    elif ft == "docx":
         extraction = _extract_docx(path)
+    elif ft in {"png", "jpg", "jpeg", "webp"}:
+        extraction = _extract_image(path)
     else:
         raise ValueError(f"Unsupported file type: {file_type}")
 
@@ -140,6 +143,36 @@ def _try_ocr_pdf(path: Path) -> str:
         return "\n".join(ocr_pages)
     except Exception:
         return ""
+
+
+def _extract_image(path: Path) -> dict[str, Any]:
+    """Extract text from a CV image (PNG/JPG/WEBP) using Tesseract OCR."""
+    ocr_text = ""
+    ocr_used = False
+    try:
+        from PIL import Image
+        import pytesseract
+
+        img = Image.open(str(path)).convert("RGB")
+        ocr_text = pytesseract.image_to_string(img).strip()
+        if ocr_text:
+            ocr_used = True
+    except Exception:
+        ocr_text = ""
+
+    return {
+        "raw_text": ocr_text,
+        "is_scanned": True,
+        "ocr_used": ocr_used,
+        "formatting_info": {
+            "page_count": 1,
+            "has_tables": False,
+            "has_multi_column": False,
+            "has_headers_footers": False,
+            "fonts": [],
+            "unusual_fonts": [],
+        },
+    }
 
 
 def _extract_docx(path: Path) -> dict[str, Any]:

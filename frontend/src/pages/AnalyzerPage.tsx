@@ -51,7 +51,7 @@ export const AnalyzerPage: React.FC = () => {
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">AI Resume Analyzer</h1>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Upload a PDF or DOCX resume to extract structured sections, skills, contact info, and experience.
+          Upload a PDF, DOCX, or Image (PNG/JPG) resume to extract structured sections, skills, contact info, and experience.
         </p>
       </div>
 
@@ -74,10 +74,10 @@ export const AnalyzerPage: React.FC = () => {
           />
         </div>
         <div className="md:col-span-5">
-          <label className="block text-xs font-medium text-slate-400 mb-1">Select PDF or DOCX (Max 10 MB)</label>
+          <label className="block text-xs font-medium text-slate-400 mb-1">Select PDF, DOCX, or Image (Max 10 MB)</label>
           <input
             type="file"
-            accept=".pdf,.docx"
+            accept=".pdf,.docx,.png,.jpg,.jpeg,.webp"
             required
             onChange={(e) => setFile(e.target.files?.[0] || null)}
             className="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-medium hover:file:bg-emerald-500"

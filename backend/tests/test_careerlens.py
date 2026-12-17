@@ -203,6 +203,26 @@ def test_docx_jd_match_ats_skill_gap_and_export():
     assert docx_exp.status_code == 200 and docx_exp.content.startswith(b"PK")
 
 
+def test_image_cv_upload():
+    from PIL import Image
+
+    login = client.post("/api/auth/login", json={"email": "usera@test.com", "password": "password123"})
+    token = login.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    buf = io.BytesIO()
+    Image.new("RGB", (200, 100), color="white").save(buf, format="PNG")
+    up_img = client.post(
+        "/api/resumes/upload",
+        headers=headers,
+        files={"file": ("cv_photo.png", buf.getvalue(), "image/png")},
+        data={"title": "Image CV"},
+    )
+    assert up_img.status_code == 201
+    assert up_img.json()["file_type"] == "png"
+    assert up_img.json()["is_scanned"] is True
+
+
 def test_rewriter_never_invents_metrics():
     res = rewrite_single_sentence("Worked on a Flutter application.", style="achievement")
     assert "Worked on" not in res["improved_sentence"]
