@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { authApi } from '../api/client';
 
 export const AuthPage: React.FC = () => {
-  const { login, register } = useAuth();
+  const { login, demoLogin, register } = useAuth();
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
@@ -21,7 +21,11 @@ export const AuthPage: React.FC = () => {
     setBusy(true);
     try {
       if (mode === 'login') {
-        await login(email, password);
+        if (!email.trim() && !password.trim()) {
+          await demoLogin();
+        } else {
+          await login(email, password);
+        }
       } else if (mode === 'register') {
         await register(email, fullName, password);
       } else {
@@ -148,10 +152,10 @@ export const AuthPage: React.FC = () => {
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                 <input
                   type="email"
-                  required
+                  required={mode !== 'login'}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@university.edu"
+                  placeholder="Optional (leave blank for instant auto-login)"
                   className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100 dark:bg-[#080D1A] border border-slate-300 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -178,11 +182,11 @@ export const AuthPage: React.FC = () => {
                   <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                   <input
                     type="password"
-                    required
-                    minLength={6}
+                    required={mode !== 'login'}
+                    minLength={mode === 'login' ? undefined : 6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Optional (leave blank for instant auto-login)"
                     className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100 dark:bg-[#080D1A] border border-slate-300 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100"
                   />
                 </div>
@@ -193,7 +197,7 @@ export const AuthPage: React.FC = () => {
               {busy
                 ? 'Please wait...'
                 : mode === 'login'
-                ? 'Sign In to Workspace'
+                ? 'Login (Auto Sign-In)'
                 : mode === 'register'
                 ? 'Create Free Account'
                 : resetToken

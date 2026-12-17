@@ -59,12 +59,64 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     }
 
 
+@router.post("/auth/demo-login")
+def demo_login(db: Session = Depends(get_db)):
+    """One-click auto-login into a default demo workspace without typing credentials."""
+    demo_email = "demo@careerlens.ai"
+    user = db.query(User).filter(User.email == demo_email).first()
+    if not user:
+        user = User(
+            email=demo_email,
+            full_name="CareerLens User",
+            hashed_password=hash_password("demo1234"),
+        )
+        db.add(user)
+        db.flush()
+        db.add(UserProfile(user_id=user.id, headline="Aspiring Professional"))
+        db.add(UserSetting(user_id=user.id))
+        db.commit()
+        db.refresh(user)
+
+    token = create_access_token(user.id, user.email)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {"id": user.id, "email": user.email, "full_name": user.full_name},
+    }
+
+
 @router.post("/auth/login")
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    token = create_access_token(user.id, user.email)
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": {"id": user.id, "email": user.email, "full_name": user.full_name},
+    }
+
+
+@router.post("/auth/demo-login")
+def demo_login(db: Session = Depends(get_db)):
+    """One-click auto-login into a default demo workspace without typing credentials."""
+    demo_email = "demo@careerlens.ai"
+    user = db.query(User).filter(User.email == demo_email).first()
+    if not user:
+        user = User(
+            email=demo_email,
+            full_name="CareerLens User",
+            hashed_password=hash_password("demo1234"),
+        )
+        db.add(user)
+        db.flush()
+        db.add(UserProfile(user_id=user.id, headline="Aspiring Professional"))
+        db.add(UserSetting(user_id=user.id))
+        db.commit()
+        db.refresh(user)
 
     token = create_access_token(user.id, user.email)
     return {

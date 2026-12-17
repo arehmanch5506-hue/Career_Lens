@@ -63,6 +63,10 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  demoLogin: () =>
+    request<{ access_token: string; user: any }>('/auth/demo-login', {
+      method: 'POST',
+    }),
   forgotPassword: (email: string) =>
     request<{ message: string; reset_token?: string }>('/auth/forgot-password', {
       method: 'POST',
