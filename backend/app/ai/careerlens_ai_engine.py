@@ -19,6 +19,7 @@ from app.ai.skills_catalog import (
 
 # SECTION 1: RESUME PARSER & OCR FALLBACK
 SECTION_HEADERS = {
+    "contact": ["contact", "contact info", "contact information", "personal details"],
     "summary": ["summary", "professional summary", "profile", "objective", "about me", "career objective"],
     "experience": [
         "experience", "work experience", "employment", "professional experience",
@@ -135,15 +136,61 @@ def _extract_pdf(path: Path) -> dict[str, Any]:
     }
 
 
+try:
+    from rapidocr_onnxruntime import RapidOCR as _RapidOCRClass
+except Exception:
+    _RapidOCRClass = None
+
 _RAPID_OCR_INSTANCE = None
 
 
 def _get_rapid_ocr():
     global _RAPID_OCR_INSTANCE
-    if _RAPID_OCR_INSTANCE is None:
-        from rapidocr_onnxruntime import RapidOCR
-        _RAPID_OCR_INSTANCE = RapidOCR()
+    if _RAPID_OCR_INSTANCE is None and _RapidOCRClass is not None:
+        _RAPID_OCR_INSTANCE = _RapidOCRClass()
     return _RAPID_OCR_INSTANCE
+
+
+def _sort_ocr_boxes_reading_order(result: list, img_width: int) -> list[str]:
+    """
+    Order OCR text boxes in natural human reading order, handling 2-column CVs
+    by splitting horizontal bands into left column (top-to-bottom) then right column.
+    """
+    items = []
+    for entry in result:
+        if len(entry) < 2 or not str(entry[1]).strip():
+            continue
+        box = entry[0]
+        xs = [pt[0] for pt in box]
+        ys = [pt[1] for pt in box]
+        items.append({
+            "text": str(entry[1]).strip(),
+            "x_min": min(xs),
+            "x_max": max(xs),
+            "x_mid": (min(xs) + max(xs)) / 2.0,
+            "y_mid": (min(ys) + max(ys)) / 2.0,
+        })
+
+    if not items:
+        return []
+
+    # Sort top-to-bottom first
+    items.sort(key=lambda it: (it["y_mid"], it["x_min"]))
+
+    # Find horizontal split point (around middle of page) to separate 2-column sections
+    # Process in vertical bands where a section spans full width vs 2 columns
+    mid_x = img_width * 0.52
+
+    # Check if there is a clear 2-column layout (significant items on both left and right)
+    left_items = [it for it in items if it["x_mid"] < mid_x]
+    right_items = [it for it in items if it["x_mid"] >= mid_x]
+    if len(left_items) >= 4 and len(right_items) >= 4:
+        # Read left column top-to-bottom, then right column top-to-bottom
+        left_items.sort(key=lambda it: (round(it["y_mid"] / 14), it["x_min"]))
+        right_items.sort(key=lambda it: (round(it["y_mid"] / 14), it["x_min"]))
+        return [it["text"] for it in left_items] + [it["text"] for it in right_items]
+
+    return [it["text"] for it in items]
 
 
 def _ocr_image_object(pil_image) -> str:
@@ -151,10 +198,12 @@ def _ocr_image_object(pil_image) -> str:
     try:
         import numpy as np
 
+        rgb = pil_image.convert("RGB")
         ocr = _get_rapid_ocr()
-        result, _ = ocr(np.array(pil_image.convert("RGB")))
+        result, _ = ocr(np.array(rgb))
         if result:
-            return "\n".join(line[1] for line in result if len(line) >= 2).strip()
+            lines = _sort_ocr_boxes_reading_order(result, rgb.width)
+            return "\n".join(lines).strip()
     except Exception:
         pass
 
@@ -308,7 +357,7 @@ def _segment_sections(raw_text: str) -> dict[str, str]:
 def _extract_contact_info(raw_text: str) -> dict[str, str]:
     """Use Regular Expressions (Regex) to find email, phone, LinkedIn, and GitHub."""
     email_m = re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", raw_text)
-    phone_m = re.search(r"(\+?\d{1,3}[\s.-]?)?(\(?\d{3}\)?[\s.-]?)?\d{3}[\s.-]?\d{4}|\b0\d{10}\b", raw_text)
+    phone_m = re.search(r"\b0\d{10}\b|(\+?\d{1,3}[\s.-]?)?(\(?\d{3}\)?[\s.-]?)?\d{3}[\s.-]?\d{4}", raw_text)
     li_m = re.search(r"(https?://)?(www\.)?linkedin\.com/in/[a-zA-Z0-9_-]+", raw_text, re.I)
     gh_m = re.search(r"(https?://)?(www\.)?github\.com/[a-zA-Z0-9_-]+", raw_text, re.I)
     return {
@@ -349,11 +398,11 @@ def _estimate_experience_years(raw_text: str, experience_section: str) -> float:
     """Estimate years of experience from 'X years' text or date ranges like 2022 - 2025."""
     target = experience_section or raw_text
 
-    explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s+years?\s+of\s+(?:practical\s+|relevant\s+)?(?:internship\s+)?experience", target, re.I)
+    explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s*years?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
     if explicit:
         return max(float(x) for x in explicit)
 
-    months = re.findall(r"(\d+)\s+months?\s+of\s+(?:practical\s+|relevant\s+)?(?:internship\s+)?experience", target, re.I)
+    months = re.findall(r"(\d+)\s*months?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
     if months:
         return round(max(int(m) for m in months) / 12.0, 1)
 

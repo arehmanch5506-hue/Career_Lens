@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Upload, FileText, CheckCircle2, AlertTriangle, Loader2 } from 'lucide-react';
+import { Upload, FileText, CheckCircle2, AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { resumesApi } from '../api/client';
 
 export const AnalyzerPage: React.FC = () => {
@@ -43,6 +43,25 @@ export const AnalyzerPage: React.FC = () => {
       setError(err.message || 'Upload failed');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleDelete = async (e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    setError('');
+    try {
+      await resumesApi.remove(id);
+      const list = await resumesApi.list();
+      setResumes(list);
+      if (selected?.id === id) {
+        if (list.length > 0) {
+          setSelected(await resumesApi.get(list[0].id));
+        } else {
+          setSelected(null);
+        }
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to delete resume');
     }
   };
 
@@ -103,23 +122,35 @@ export const AnalyzerPage: React.FC = () => {
               Uploaded Resumes
             </h3>
             {resumes.map((r) => (
-              <button
+              <div
                 key={r.id}
                 onClick={async () => setSelected(await resumesApi.get(r.id))}
-                className={`w-full text-left p-3 rounded-lg border text-xs transition-colors ${
+                role="button"
+                tabIndex={0}
+                className={`w-full text-left p-3 rounded-lg border text-xs transition-colors cursor-pointer flex items-center justify-between gap-2 ${
                   selected?.id === r.id
                     ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400'
                     : 'border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/50'
                 }`}
               >
-                <div className="flex items-center gap-2 font-semibold">
-                  <FileText className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{r.title}</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <FileText className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{r.title}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    {r.file_type.toUpperCase()} • {r.skills?.length || 0} skills detected
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  {r.file_type.toUpperCase()} • {r.skills?.length || 0} skills detected
-                </p>
-              </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleDelete(e, r.id)}
+                  title="Remove CV"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-500/10 shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             ))}
           </div>
 
