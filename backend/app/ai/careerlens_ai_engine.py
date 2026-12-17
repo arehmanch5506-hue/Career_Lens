@@ -20,9 +20,15 @@ from app.ai.skills_catalog import (
 # SECTION 1: RESUME PARSER & OCR FALLBACK
 SECTION_HEADERS = {
     "summary": ["summary", "professional summary", "profile", "objective", "about me", "career objective"],
-    "experience": ["experience", "work experience", "employment", "professional experience", "work history", "internships"],
+    "experience": [
+        "experience", "work experience", "employment", "professional experience",
+        "work history", "internships", "experience & projects", "experience&projects",
+    ],
     "education": ["education", "academic background", "qualifications", "degrees"],
-    "skills": ["skills", "technical skills", "core competencies", "technologies", "tools"],
+    "skills": [
+        "skills", "technical skills", "core competencies", "technologies", "tools",
+        "skills & tech stack", "skills&techstack", "tech stack",
+    ],
     "projects": ["projects", "key projects", "academic projects", "personal projects"],
     "certifications": ["certifications", "certificates", "licenses", "awards", "achievements"],
 }
@@ -129,32 +135,62 @@ def _extract_pdf(path: Path) -> dict[str, Any]:
     }
 
 
+_RAPID_OCR_INSTANCE = None
+
+
+def _get_rapid_ocr():
+    global _RAPID_OCR_INSTANCE
+    if _RAPID_OCR_INSTANCE is None:
+        from rapidocr_onnxruntime import RapidOCR
+        _RAPID_OCR_INSTANCE = RapidOCR()
+    return _RAPID_OCR_INSTANCE
+
+
+def _ocr_image_object(pil_image) -> str:
+    """Run built-in RapidOCR first, then pytesseract fallback if available."""
+    try:
+        import numpy as np
+
+        ocr = _get_rapid_ocr()
+        result, _ = ocr(np.array(pil_image.convert("RGB")))
+        if result:
+            return "\n".join(line[1] for line in result if len(line) >= 2).strip()
+    except Exception:
+        pass
+
+    try:
+        import pytesseract
+        return pytesseract.image_to_string(pil_image).strip()
+    except Exception:
+        return ""
+
+
 def _try_ocr_pdf(path: Path) -> str:
-    """Convert PDF pages to images and run Tesseract OCR."""
+    """Convert PDF pages to images and run OCR."""
     try:
         import pypdfium2 as pdfium
-        import pytesseract
 
         doc = pdfium.PdfDocument(str(path))
         ocr_pages = []
         for i in range(min(len(doc), 5)):
             pil_image = doc[i].render(scale=2).to_pil()
-            ocr_pages.append(pytesseract.image_to_string(pil_image))
+            txt = _ocr_image_object(pil_image)
+            if txt:
+                ocr_pages.append(txt)
         return "\n".join(ocr_pages)
     except Exception:
         return ""
 
 
 def _extract_image(path: Path) -> dict[str, Any]:
-    """Extract text from a CV image (PNG/JPG/WEBP) using Tesseract OCR."""
+    """Extract text from a CV image (PNG/JPG/WEBP) using built-in RapidOCR."""
     ocr_text = ""
     ocr_used = False
     try:
         from PIL import Image
-        import pytesseract
 
         img = Image.open(str(path)).convert("RGB")
-        ocr_text = pytesseract.image_to_string(img).strip()
+        ocr_text = _ocr_image_object(img)
         if ocr_text:
             ocr_used = True
     except Exception:
@@ -272,7 +308,7 @@ def _segment_sections(raw_text: str) -> dict[str, str]:
 def _extract_contact_info(raw_text: str) -> dict[str, str]:
     """Use Regular Expressions (Regex) to find email, phone, LinkedIn, and GitHub."""
     email_m = re.search(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", raw_text)
-    phone_m = re.search(r"(\+?\d{1,3}[\s.-]?)?(\(?\d{3}\)?[\s.-]?)?\d{3}[\s.-]?\d{4}", raw_text)
+    phone_m = re.search(r"(\+?\d{1,3}[\s.-]?)?(\(?\d{3}\)?[\s.-]?)?\d{3}[\s.-]?\d{4}|\b0\d{10}\b", raw_text)
     li_m = re.search(r"(https?://)?(www\.)?linkedin\.com/in/[a-zA-Z0-9_-]+", raw_text, re.I)
     gh_m = re.search(r"(https?://)?(www\.)?github\.com/[a-zA-Z0-9_-]+", raw_text, re.I)
     return {
@@ -313,9 +349,13 @@ def _estimate_experience_years(raw_text: str, experience_section: str) -> float:
     """Estimate years of experience from 'X years' text or date ranges like 2022 - 2025."""
     target = experience_section or raw_text
 
-    explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s+years?\s+of\s+experience", target, re.I)
+    explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s+years?\s+of\s+(?:practical\s+|relevant\s+)?(?:internship\s+)?experience", target, re.I)
     if explicit:
         return max(float(x) for x in explicit)
+
+    months = re.findall(r"(\d+)\s+months?\s+of\s+(?:practical\s+|relevant\s+)?(?:internship\s+)?experience", target, re.I)
+    if months:
+        return round(max(int(m) for m in months) / 12.0, 1)
 
     year_ranges = re.findall(r"(20\d{2}|19\d{2})\s*[-–—to]+\s*(20\d{2}|present|current)", target, re.I)
     if year_ranges:

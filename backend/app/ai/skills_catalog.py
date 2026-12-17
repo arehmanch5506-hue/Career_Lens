@@ -73,7 +73,7 @@ TECHNICAL_SKILLS: list[str] = sorted(set(SKILL_ALIASES.values()) | {
     "Flask", "PostgreSQL", "MySQL", "MongoDB", "SQL", "Machine Learning", "Deep Learning",
     "Natural Language Processing", "PyTorch", "TensorFlow", "Scikit-learn", "Pandas",
     "NumPy", "Docker", "Kubernetes", "AWS", "Azure", "Google Cloud", "Git", "CI/CD",
-    "REST APIs", "Tailwind CSS", "HTML", "CSS", "Java", "C++", "Flutter", "Linux",
+    "REST APIs", "Tailwind CSS", "HTML", "CSS", "Java", "C++", "Flutter", "Firebase", "Linux",
     "Data Analysis", "Statistics", "System Design", "Microservices", "Redis",
     "Unit Testing", "Pytest", "Elasticsearch", "Spark", "Hadoop", "Computer Vision",
     "Hugging Face Transformers", "Large Language Models", "Project Management",
