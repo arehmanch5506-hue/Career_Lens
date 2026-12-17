@@ -395,27 +395,29 @@ def _extract_skills(raw_text: str) -> list[dict[str, Any]]:
 
 
 def _estimate_experience_years(raw_text: str, experience_section: str) -> float:
-    """Estimate years of experience from 'X years' text or date ranges like 2022 - 2025."""
-    target = experience_section or raw_text
+    """Estimate years of experience from 'X years/months' text or date ranges like 2022 - 2025."""
+    for target in (experience_section, raw_text):
+        if not target:
+            continue
 
-    explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s*years?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
-    if explicit:
-        return max(float(x) for x in explicit)
+        explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s*years?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
+        if explicit:
+            return max(float(x) for x in explicit)
 
-    months = re.findall(r"(\d+)\s*months?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
-    if months:
-        return round(max(int(m) for m in months) / 12.0, 1)
+        months = re.findall(r"(\d+)\s*months?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
+        if months:
+            return round(max(int(m) for m in months) / 12.0, 1)
 
-    year_ranges = re.findall(r"(20\d{2}|19\d{2})\s*[-–—to]+\s*(20\d{2}|present|current)", target, re.I)
-    if year_ranges:
-        total = 0.0
-        for start_str, end_str in year_ranges:
-            start = int(start_str)
-            end = 2026 if end_str.lower() in {"present", "current"} else int(end_str)
-            diff = end - start
-            if 0 <= diff <= 40:
-                total += max(0.5, float(diff))
-        return round(min(total, 35.0), 1)
+        year_ranges = re.findall(r"(20\d{2}|19\d{2})\s*[-–—to]+\s*(20\d{2}|present|current)", target, re.I)
+        if year_ranges:
+            total = 0.0
+            for start_str, end_str in year_ranges:
+                start = int(start_str)
+                end = 2026 if end_str.lower() in {"present", "current"} else int(end_str)
+                diff = end - start
+                if 0 <= diff <= 40:
+                    total += max(0.5, float(diff))
+            return round(min(total, 35.0), 1)
 
     return 0.0
 
