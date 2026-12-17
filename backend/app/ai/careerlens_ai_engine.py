@@ -151,10 +151,20 @@ def _get_rapid_ocr():
     return _RAPID_OCR_INSTANCE
 
 
+def _match_heading_key(text: str) -> str | None:
+    clean = re.sub(r"[:\-_|]+$", "", text.strip()).strip().lower()
+    if len(clean.split()) <= 4:
+        for sec_key, aliases in SECTION_HEADERS.items():
+            if clean in aliases:
+                return sec_key
+    return None
+
+
 def _sort_ocr_boxes_reading_order(result: list, img_width: int) -> list[str]:
     """
-    Order OCR text boxes in natural human reading order, handling 2-column CVs
-    by splitting horizontal bands into left column (top-to-bottom) then right column.
+    Order OCR text boxes in natural human reading order.
+    Keeps top header/summary above the first section heading together,
+    and assigns lower boxes to the nearest matching column section heading.
     """
     items = []
     for entry in result:
@@ -163,34 +173,66 @@ def _sort_ocr_boxes_reading_order(result: list, img_width: int) -> list[str]:
         box = entry[0]
         xs = [pt[0] for pt in box]
         ys = [pt[1] for pt in box]
+        text = str(entry[1]).strip()
         items.append({
-            "text": str(entry[1]).strip(),
+            "text": text,
             "x_min": min(xs),
             "x_max": max(xs),
             "x_mid": (min(xs) + max(xs)) / 2.0,
+            "y_min": min(ys),
             "y_mid": (min(ys) + max(ys)) / 2.0,
+            "heading": _match_heading_key(text),
         })
 
     if not items:
         return []
 
-    # Sort top-to-bottom first
     items.sort(key=lambda it: (it["y_mid"], it["x_min"]))
+    headings = [it for it in items if it["heading"] is not None]
 
-    # Find horizontal split point (around middle of page) to separate 2-column sections
-    # Process in vertical bands where a section spans full width vs 2 columns
-    mid_x = img_width * 0.52
+    # If no headings or single-column layout, return top-to-bottom order
+    if len(headings) < 2:
+        return [it["text"] for it in items]
 
-    # Check if there is a clear 2-column layout (significant items on both left and right)
-    left_items = [it for it in items if it["x_mid"] < mid_x]
-    right_items = [it for it in items if it["x_mid"] >= mid_x]
-    if len(left_items) >= 4 and len(right_items) >= 4:
-        # Read left column top-to-bottom, then right column top-to-bottom
-        left_items.sort(key=lambda it: (round(it["y_mid"] / 14), it["x_min"]))
-        right_items.sort(key=lambda it: (round(it["y_mid"] / 14), it["x_min"]))
-        return [it["text"] for it in left_items] + [it["text"] for it in right_items]
+    first_heading_y = min(h["y_min"] for h in headings) - 8
 
-    return [it["text"] for it in items]
+    # 1. Top Header / Summary (everything above the first section heading)
+    header_items = [it for it in items if it["y_mid"] < first_heading_y]
+    body_items = [it for it in items if it["y_mid"] >= first_heading_y and it["heading"] is None]
+
+    # 2. Assign each body item to the best matching section heading above it
+    #    (closest in Y, while respecting X-column alignment when two headings sit side-by-side)
+    grouped: dict[int, list[dict]] = {idx: [] for idx in range(len(headings))}
+    for it in body_items:
+        candidates = [(idx, h) for idx, h in enumerate(headings) if h["y_min"] <= it["y_mid"] + 10]
+        if not candidates:
+            header_items.append(it)
+            continue
+
+        # Score each candidate heading: prefer headings aligned in the same column (x_min) and closest above (y_mid)
+        best_idx = candidates[0][0]
+        best_score = float("inf")
+        for idx, h in candidates:
+            dy = max(0.0, it["y_mid"] - h["y_mid"])
+            # Penalize heavily if item starts far to the left/right of the heading's column
+            dx = abs(it["x_min"] - h["x_min"])
+            # If item starts well to the left of a right-column heading, it belongs to the left column
+            col_penalty = dx * 1.4 if it["x_min"] < h["x_min"] - (img_width * 0.12) else dx * 0.5
+            score = dy + col_penalty
+            if score < best_score:
+                best_score = score
+                best_idx = idx
+
+        grouped[best_idx].append(it)
+
+    # 3. Rebuild clean sequential text: Header first, then each Heading + its own items
+    ordered_lines = [it["text"] for it in header_items]
+    for idx, h in enumerate(headings):
+        ordered_lines.append(h["text"])
+        sec_items = sorted(grouped[idx], key=lambda it: (round(it["y_mid"] / 12), it["x_min"]))
+        ordered_lines.extend(it["text"] for it in sec_items)
+
+    return ordered_lines
 
 
 def _ocr_image_object(pil_image) -> str:
@@ -400,11 +442,11 @@ def _estimate_experience_years(raw_text: str, experience_section: str) -> float:
         if not target:
             continue
 
-        explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s*years?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
+        explicit = re.findall(r"(\d+(?:\.\d+)?)\+?\s*years?\s+of\s+(?:\w+\s+){0,3}?experience", target, re.I)
         if explicit:
             return max(float(x) for x in explicit)
 
-        months = re.findall(r"(\d+)\s*months?\s+of\s+(?:practical\s+|relevant\s+)?(?:intern\w*\s+)?experience", target, re.I)
+        months = re.findall(r"(\d+)\s*months?\s+of\s+(?:\w+\s+){0,3}?experience", target, re.I)
         if months:
             return round(max(int(m) for m in months) / 12.0, 1)
 
