@@ -1,0 +1,15 @@
+Job Title: Full-Stack Software Developer
+Company: CloudWave Systems
+
+Responsibilities:
+- Build responsive web interfaces using React, TypeScript, and Tailwind CSS.
+- Design backend services in Python (FastAPI) backed by PostgreSQL.
+- Write automated tests and participate in Agile code reviews.
+
+Required Qualifications:
+- Bachelor's degree in Software Engineering or Computer Science.
+- 2+ years of experience with React, TypeScript, Python, and SQL.
+- Strong problem solving and collaboration skills.
+
+Preferred Qualifications:
+- Experience with Docker, CI/CD, and AWS.

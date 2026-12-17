@@ -1,0 +1,16 @@
+Job Title: Junior AI / Machine Learning Engineer
+Company: Apex Neural Labs
+
+Responsibilities:
+- Develop and evaluate machine learning and natural language processing models using Python and Scikit-learn.
+- Build RESTful APIs with FastAPI and PostgreSQL to serve model predictions.
+- Collaborate with cross-functional engineering teams using Git and Docker.
+
+Required Qualifications:
+- Bachelor's degree in Computer Science, AI, or related field.
+- 1+ years of experience (or strong academic projects) in Python, Machine Learning, and SQL.
+- Experience with REST APIs, Git, and Unit Testing.
+
+Preferred Qualifications:
+- Familiarity with PyTorch, Hugging Face Transformers, and Docker.
+- Strong communication and teamwork skills.
