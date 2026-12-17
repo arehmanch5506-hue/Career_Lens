@@ -11,7 +11,6 @@ import { AtsScannerPage } from './pages/AtsScannerPage';
 import { MatcherPage } from './pages/MatcherPage';
 import { BuilderPage } from './pages/BuilderPage';
 import { SkillGapsPage } from './pages/SkillGapsPage';
-import { RoadmapPage } from './pages/RoadmapPage';
 import { ComparisonPage } from './pages/ComparisonPage';
 import { MyResumesPage, HistoryPage } from './pages/ResumesHistoryPages';
 import { SettingsPage } from './pages/SettingsPage';
@@ -56,7 +55,6 @@ const AppShell: React.FC = () => {
             <Route path="/matcher" element={<MatcherPage />} />
             <Route path="/builder" element={<BuilderPage />} />
             <Route path="/skill-gaps" element={<SkillGapsPage />} />
-            <Route path="/roadmap" element={<RoadmapPage />} />
             <Route path="/comparison" element={<ComparisonPage />} />
             <Route path="/resumes" element={<MyResumesPage />} />
             <Route path="/history" element={<HistoryPage />} />
